@@ -45,6 +45,11 @@ public class Datos {
         this.reservaDAO = fabrica.getReservaDAO();
     }
 
+    /** Libera los recursos de la persistencia. Se llama al salir del programa. */
+    public void cerrar() {
+        fabrica.cerrar();
+    }
+
     // ---------------------------------------------------------------- Clientes
 
     public Cliente anadirCliente(String nombre, String apellidos, String email, String telefono)

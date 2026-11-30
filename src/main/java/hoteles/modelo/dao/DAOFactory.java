@@ -1,5 +1,6 @@
 package hoteles.modelo.dao;
 
+import hoteles.modelo.dao.jpa.JpaDAOFactory;
 import hoteles.modelo.dao.mysql.MySQLDAOFactory;
 
 /**
@@ -27,6 +28,8 @@ public abstract class DAOFactory {
         switch (tipo) {
             case MYSQL:
                 return new MySQLDAOFactory();
+            case JPA:
+                return new JpaDAOFactory();
             default:
                 throw new PersistenciaException("Tipo de base de datos no soportado: " + tipo);
         }
@@ -42,4 +45,8 @@ public abstract class DAOFactory {
 
     /** Abre una transacción (ver {@link Transaccion}). */
     public abstract Transaccion iniciarTransaccion();
+
+    /** Libera los recursos de la persistencia al salir del programa. Por defecto no hace nada. */
+    public void cerrar() {
+    }
 }

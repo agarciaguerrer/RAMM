@@ -25,6 +25,10 @@ public class Main {
         HotelVista vistaHoteles = new HotelVista(consola, hoteles, habitaciones, vistaHabitaciones, selector);
         ReservaVista vistaReservas = new ReservaVista(consola, reservas, clientes, hoteles, habitaciones, selector);
 
-        new MenuVista(consola, inicio, vistaClientes, vistaHoteles, vistaHabitaciones, vistaReservas).iniciar();
+        try {
+            new MenuVista(consola, inicio, vistaClientes, vistaHoteles, vistaHabitaciones, vistaReservas).iniciar();
+        } finally {
+            datos.cerrar(); // cierra la conexión con la base de datos al salir
+        }
     }
 }
