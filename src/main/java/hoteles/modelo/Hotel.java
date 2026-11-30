@@ -1,14 +1,43 @@
 package hoteles.modelo;
 
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.Table;
+
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+@Entity
+@Table(name = "hotel")
 public class Hotel {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id_hotel")
     private int idHotel;
+
     private String nombre, ciudad, direccion;
-    private final List<Habitacion> habitaciones = new ArrayList<>();
+
+    // Composición: las habitaciones se guardan y se borran con su hotel. La relación es unidireccional
+    // (Habitacion no conoce su hotel), así que la clave foránea id_hotel se indica aquí con @JoinColumn.
+    @OneToMany(fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
+    @JoinColumn(name = "id_hotel", nullable = false)
+    @OrderBy("idHabitacion")
+    private List<Habitacion> habitaciones = new ArrayList<>();
+
+    /** Constructor vacío que necesita JPA. */
+    protected Hotel() {
+    }
+
 
     public Hotel(int idHotel, String nombre, String ciudad, String direccion) {
         setIdHotel(idHotel); setNombre(nombre); setCiudad(ciudad); setDireccion(direccion);

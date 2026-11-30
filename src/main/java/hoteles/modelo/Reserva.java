@@ -1,18 +1,66 @@
 package hoteles.modelo;
 
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.Table;
+
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+@Entity
+@Table(name = "reserva")
 public class Reserva {
-    private int idReserva, numeroPersonas;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id_reserva")
+    private int idReserva;
+
+    @Column(name = "numero_personas")
+    private int numeroPersonas;
+
+    // LAZY: el cliente y el hotel no se leen hasta que hacen falta. Los DAO los cargan con la propia
+    // consulta (JOIN FETCH) cuando se van a mostrar, para no hacer una consulta extra por reserva.
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "id_cliente")
     private Cliente cliente;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "id_hotel")
     private Hotel hotel;
-    private LocalDate fechaEntrada, fechaSalida;
+
+    @Column(name = "fecha_entrada")
+    private LocalDate fechaEntrada;
+
+    @Column(name = "fecha_salida")
+    private LocalDate fechaSalida;
+
+    @Enumerated(EnumType.STRING) // se guarda el nombre (PENDIENTE...), igual que el ENUM de MySQL
     private EstadoReserva estado;
-    private final List<DetalleReserva> detalles = new ArrayList<>();
+
+    // Composición: los detalles se guardan y se borran con su reserva
+    @OneToMany(fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
+    @JoinColumn(name = "id_reserva", nullable = false)
+    @OrderBy("idDetalle")
+    private List<DetalleReserva> detalles = new ArrayList<>();
+
+    /** Constructor vacío que necesita JPA. */
+    protected Reserva() {
+    }
+
 
     public Reserva(int idReserva, Cliente cliente, Hotel hotel, LocalDate fechaEntrada,
                    LocalDate fechaSalida, int numeroPersonas, EstadoReserva estado) {

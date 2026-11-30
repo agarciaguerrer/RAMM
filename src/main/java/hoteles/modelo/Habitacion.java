@@ -1,12 +1,33 @@
 package hoteles.modelo;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
 import java.time.LocalDate;
 import java.util.List;
 
+@Entity
+@Table(name = "habitacion")
 public class Habitacion {
-    private int idHabitacion, capacidad;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id_habitacion")
+    private int idHabitacion;
+
+    private int capacidad;
     private String numero, categoria;
+
+    @Column(name = "precio_noche")
     private double precioNoche;
+
+    /** Constructor vacío que necesita JPA. */
+    protected Habitacion() {
+    }
+
 
     public Habitacion(int idHabitacion, String numero, String categoria, int capacidad, double precioNoche) {
         setIdHabitacion(idHabitacion); setNumero(numero); setCategoria(categoria);

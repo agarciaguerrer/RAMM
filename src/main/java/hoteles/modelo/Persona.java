@@ -1,7 +1,14 @@
 package hoteles.modelo;
 
+import jakarta.persistence.MappedSuperclass;
+
+@MappedSuperclass // sin tabla propia: sus atributos se guardan en la tabla de cada subclase
 public abstract class Persona {
     private String nombre, apellidos, email, telefono;
+
+    /** Constructor vacío que necesita JPA para crear los objetos al leerlos de la base de datos. */
+    protected Persona() {
+    }
 
     public Persona(String nombre, String apellidos, String email, String telefono) {
         setNombre(nombre); setApellidos(apellidos); setEmail(email); setTelefono(telefono);
