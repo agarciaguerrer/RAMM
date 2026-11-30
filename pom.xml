@@ -22,6 +22,12 @@
             <version>8.4.0</version>
             <scope>runtime</scope>
         </dependency>
+        <!-- ORM: Jakarta Persistence (JPA 3.2) con Hibernate como proveedor -->
+        <dependency>
+            <groupId>org.hibernate.orm</groupId>
+            <artifactId>hibernate-core</artifactId>
+            <version>7.4.17.Final</version>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>

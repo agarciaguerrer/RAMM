@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Unidad de persistencia de RAMM (Jakarta Persistence 3.2, proveedor Hibernate).
+
+    La URL, el usuario y la contraseña NO se escriben aquí: JpaDAOFactory los toma de la misma
+    configuración que el resto del programa (bd.properties, bd.local.properties o -Dbd.url ...),
+    así que se siguen cambiando en un único sitio.
+
+    Las tablas las crea sql/hoteles.sql. Hibernate no debe crearlas ni modificarlas (action = none).
+-->
+<persistence xmlns="https://jakarta.ee/xml/ns/persistence"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence https://jakarta.ee/xml/ns/persistence/persistence_3_0.xsd"
+             version="3.0">
+
+    <persistence-unit name="RAMM" transaction-type="RESOURCE_LOCAL">
+        <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
+
+        <class>hoteles.modelo.Cliente</class>
+        <class>hoteles.modelo.Hotel</class>
+        <class>hoteles.modelo.Habitacion</class>
+        <class>hoteles.modelo.Reserva</class>
+        <class>hoteles.modelo.DetalleReserva</class>
+        <exclude-unlisted-classes>true</exclude-unlisted-classes>
+
+        <!-- Sin caché compartida: cada consulta lee lo que hay de verdad en MySQL -->
+        <shared-cache-mode>NONE</shared-cache-mode>
+
+        <properties>
+            <property name="jakarta.persistence.jdbc.driver" value="com.mysql.cj.jdbc.Driver"/>
+            <property name="jakarta.persistence.schema-generation.database.action" value="none"/>
+
+            <!-- Para ver el SQL que genera Hibernate, cambiar a true -->
+            <property name="hibernate.show_sql" value="false"/>
+            <property name="hibernate.format_sql" value="true"/>
+        </properties>
+    </persistence-unit>
+</persistence>
