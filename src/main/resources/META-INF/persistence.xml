@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Unidad de persistencia JPA de la aplicación (Producto 4).
+
+    - Proveedor: Hibernate ORM (implementación de Jakarta Persistence 3.1).
+    - RESOURCE_LOCAL: las transacciones las abre y cierra la propia aplicación (EntityTransaction),
+      a través de hoteles.modelo.dao.jpa.GestorJPA.
+    - La URL, el usuario y la contraseña NO están aquí: GestorJPA los lee de bd.properties /
+      bd.local.properties / -Dbd.xxx (hoteles.modelo.dao.Configuracion) y se los pasa a JPA al arrancar,
+      para que la contraseña no acabe en GitHub.
+    - Las tablas las crea sql/hoteles.sql (con sus restricciones CHECK, índices y collation), así que JPA
+      no genera ni modifica el esquema (schema-generation = none): solo mapea las clases a esas tablas.
+-->
+<persistence xmlns="https://jakarta.ee/xml/ns/persistence"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence https://jakarta.ee/xml/ns/persistence/persistence_3_0.xsd"
+             version="3.0">
+
+    <persistence-unit name="RAMM" transaction-type="RESOURCE_LOCAL">
+        <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
+
+        <!-- Entidades (clases del modelo anotadas con @Entity) -->
+        <class>hoteles.modelo.Cliente</class>
+        <class>hoteles.modelo.Hotel</class>
+        <class>hoteles.modelo.Habitacion</class>
+        <class>hoteles.modelo.Reserva</class>
+        <class>hoteles.modelo.DetalleReserva</class>
+        <exclude-unlisted-classes>true</exclude-unlisted-classes>
+
+        <properties>
+            <property name="jakarta.persistence.jdbc.driver" value="com.mysql.cj.jdbc.Driver"/>
+            <property name="jakarta.persistence.schema-generation.database.action" value="none"/>
+
+            <property name="hibernate.dialect" value="org.hibernate.dialect.MySQLDialect"/>
+            <!-- Pool de conexiones propio de Hibernate: suficiente para una aplicación de un solo usuario -->
+            <property name="hibernate.connection.pool_size" value="5"/>
+            <!-- El SQL generado se muestra con bd.mostrar_sql=true (ver GestorJPA) -->
+            <property name="hibernate.show_sql" value="false"/>
+            <!-- Agrupa varios INSERT/UPDATE en un solo viaje a la base de datos cuando es posible -->
+            <property name="hibernate.jdbc.batch_size" value="20"/>
+            <property name="hibernate.order_inserts" value="true"/>
+            <property name="hibernate.order_updates" value="true"/>
+        </properties>
+    </persistence-unit>
+</persistence>

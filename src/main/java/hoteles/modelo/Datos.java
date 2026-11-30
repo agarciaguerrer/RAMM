@@ -19,6 +19,9 @@ import java.util.List;
  * - Desde el Producto 3 los datos ya no están en colecciones en memoria: se guardan en MySQL a través de
  *   los DAO que crea la {@link DAOFactory}. Esta clase solo conoce las interfaces DAO, no el motor de base
  *   de datos ni el SQL.
+ * - En el Producto 4 los DAO usan JPA (mapeo objeto-relacional con Hibernate) en lugar de JDBC. Gracias a
+ *   las interfaces DAO y a la fábrica, esta clase no ha tenido que cambiar: sigue trabajando solo con
+ *   objetos del modelo.
  * - Las operaciones que modifican datos se ejecutan dentro de una {@link Transaccion}: o se guardan todos
  *   sus cambios o no se guarda ninguno.
  * - Las excepciones de negocio son las del Producto 2; los fallos técnicos de la base de datos llegan como
@@ -104,7 +107,7 @@ public class Datos {
                             "No se puede eliminar un cliente con reservas activas (reserva #" + r.getIdReserva() + ")");
                 }
             }
-            clienteDAO.eliminar(idCliente); // sus reservas canceladas se borran con él (ON DELETE CASCADE)
+            clienteDAO.eliminar(idCliente); // sus reservas canceladas (y sus detalles) se borran con él
             tx.confirmar();
         }
     }

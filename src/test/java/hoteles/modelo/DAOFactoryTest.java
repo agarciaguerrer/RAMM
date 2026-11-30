@@ -6,7 +6,7 @@ import hoteles.modelo.dao.HabitacionDAO;
 import hoteles.modelo.dao.HotelDAO;
 import hoteles.modelo.dao.ReservaDAO;
 import hoteles.modelo.dao.TipoBD;
-import hoteles.modelo.dao.mysql.MySQLDAOFactory;
+import hoteles.modelo.dao.jpa.JPADAOFactory;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -16,10 +16,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class DAOFactoryTest {
 
     @Test
-    void laFabricaDeMySQLCreaTodosLosDAO() {
-        DAOFactory fabrica = DAOFactory.obtener(TipoBD.MYSQL);
+    void laFabricaDeJPACreaTodosLosDAO() {
+        DAOFactory fabrica = DAOFactory.obtener(TipoBD.JPA);
 
-        assertInstanceOf(MySQLDAOFactory.class, fabrica);
+        assertInstanceOf(JPADAOFactory.class, fabrica);
         assertInstanceOf(ClienteDAO.class, fabrica.getClienteDAO());
         assertInstanceOf(HotelDAO.class, fabrica.getHotelDAO());
         assertInstanceOf(HabitacionDAO.class, fabrica.getHabitacionDAO());
@@ -29,6 +29,6 @@ class DAOFactoryTest {
     @Test
     void elMotorPorDefectoSeLeeDeLaConfiguracion() {
         assertNotNull(DAOFactory.obtener());
-        assertInstanceOf(MySQLDAOFactory.class, DAOFactory.obtener());
+        assertInstanceOf(JPADAOFactory.class, DAOFactory.obtener());
     }
 }

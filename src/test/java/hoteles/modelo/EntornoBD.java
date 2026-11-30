@@ -1,7 +1,7 @@
 package hoteles.modelo;
 
 import hoteles.modelo.dao.Configuracion;
-import hoteles.modelo.dao.mysql.ConexionBD;
+import hoteles.modelo.dao.jpa.GestorJPA;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -23,6 +23,10 @@ import java.util.List;
  * <p>
  * Si no hay un MySQL accesible, {@link #preparar()} devuelve false y las pruebas que lo necesitan
  * se omiten (Assumptions) en lugar de fallar.
+ * <p>
+ * Producto 4: la aplicación accede con JPA, pero este entorno de pruebas usa JDBC directamente para
+ * preparar, vaciar y contar las tablas: así se comprueba lo que de verdad ha quedado guardado en MySQL,
+ * sin pasar por la caché de JPA.
  */
 final class EntornoBD {
 
@@ -66,13 +70,18 @@ final class EntornoBD {
             return false;
         }
         System.setProperty("bd.url", urlTest);
+        GestorJPA.cerrar(); // si JPA ya estaba en marcha, que se vuelva a crear apuntando a la base de pruebas
         disponible = true;
         return true;
     }
 
-    /** Vacía todas las tablas y reinicia los contadores AUTO_INCREMENT (los ids vuelven a empezar en 1). */
+    /**
+     * Vacía todas las tablas y reinicia los contadores AUTO_INCREMENT (los ids vuelven a empezar en 1).
+     * También descarta los objetos que JPA tuviera en memoria de la prueba anterior.
+     */
     static void limpiar() throws SQLException {
-        try (Statement st = ConexionBD.getConexion().createStatement()) {
+        GestorJPA.reiniciar();
+        try (Connection c = conectar(); Statement st = c.createStatement()) {
             st.execute("SET FOREIGN_KEY_CHECKS = 0");
             for (String tabla : TABLAS) {
                 st.execute("TRUNCATE TABLE " + tabla);
@@ -83,11 +92,17 @@ final class EntornoBD {
 
     /** Cuenta las filas de una tabla (para comprobar que no quedan restos tras un ROLLBACK o un DELETE). */
     static int contar(String tabla) throws SQLException {
-        try (Statement st = ConexionBD.getConexion().createStatement();
+        try (Connection c = conectar(); Statement st = c.createStatement();
              var rs = st.executeQuery("SELECT COUNT(*) FROM " + tabla)) {
             rs.next();
             return rs.getInt(1);
         }
+    }
+
+    /** Conexión JDBC directa a la base de datos de pruebas (la URL que dejó preparada {@link #preparar()}). */
+    private static Connection conectar() throws SQLException {
+        return DriverManager.getConnection(Configuracion.get("bd.url", ""), Configuracion.get("bd.usuario", "root"),
+                Configuracion.get("bd.password", ""));
     }
 
     /** Divide un script SQL en sentencias respetando las líneas DELIMITER (como hace MySQL Workbench). */
