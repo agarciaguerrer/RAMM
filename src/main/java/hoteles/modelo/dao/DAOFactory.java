@@ -1,34 +1,35 @@
 package hoteles.modelo.dao;
 
-import hoteles.modelo.dao.mysql.MySQLDAOFactory;
+import hoteles.modelo.dao.jpa.JPADAOFactory;
 
 /**
  * Patrón Factory (fábrica abstracta) para crear los DAO.
  * <p>
- * El modelo ({@code Datos}) solo conoce esta clase y las interfaces DAO. Qué motor de base de datos
- * hay detrás lo decide {@link #obtener()} leyendo {@code bd.tipo} de la configuración. Para cambiar de
- * motor (PostgreSQL, SQLite...) basta con crear un paquete nuevo con sus DAO y su fábrica, y añadir un
- * valor a {@link TipoBD} y un caso en {@link #obtener(TipoBD)}: ni la lógica de negocio ni el
- * controlador ni la vista cambian.
+ * El modelo ({@code Datos}) solo conoce esta clase y las interfaces DAO. Qué tecnología de persistencia
+ * hay detrás lo decide {@link #obtener()} leyendo {@code bd.tipo} de la configuración.
+ * <p>
+ * En el Producto 4 se ha cambiado la implementación JDBC del Producto 3 por una implementación con JPA
+ * ({@link JPADAOFactory}) sin tocar ni la lógica de negocio ({@code Datos}), ni los controladores, ni
+ * las vistas: es justo lo que este patrón permite.
  */
 public abstract class DAOFactory {
 
-    /** Fábrica del motor indicado en la configuración (MYSQL por defecto). */
+    /** Fábrica de la tecnología indicada en la configuración (JPA por defecto). */
     public static DAOFactory obtener() {
-        String tipo = Configuracion.get("bd.tipo", TipoBD.MYSQL.name());
+        String tipo = Configuracion.get("bd.tipo", TipoBD.JPA.name());
         try {
             return obtener(TipoBD.valueOf(tipo.toUpperCase()));
         } catch (IllegalArgumentException e) {
-            throw new PersistenciaException("Tipo de base de datos no soportado en bd.tipo: " + tipo, e);
+            throw new PersistenciaException("Tipo de persistencia no soportado en bd.tipo: " + tipo, e);
         }
     }
 
     public static DAOFactory obtener(TipoBD tipo) {
         switch (tipo) {
-            case MYSQL:
-                return new MySQLDAOFactory();
+            case JPA:
+                return new JPADAOFactory();
             default:
-                throw new PersistenciaException("Tipo de base de datos no soportado: " + tipo);
+                throw new PersistenciaException("Tipo de persistencia no soportado: " + tipo);
         }
     }
 

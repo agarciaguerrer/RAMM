@@ -1,12 +1,15 @@
 -- =============================================================================
---  RAMM - FP447 - Producto 3. Persistencia en base de datos
---  Estructura de la base de datos MySQL 8.0 (tablas, claves, autonuméricos y
---  procedimientos almacenados) a partir del diagrama de clases del Producto 1.
+--  RAMM - FP447 - Producto 4. Implementación mediante ORM (JPA)
+--  Estructura de la base de datos MySQL 8.0 (tablas, claves y autonuméricos) a
+--  partir del diagrama de clases del Producto 1. Es la misma del Producto 3: las
+--  clases del modelo se han anotado con JPA (@Entity, @Table, @Column...) para
+--  que Hibernate las guarde en estas tablas.
 --
 --  Cómo ejecutarlo: abrir en MySQL Workbench y ejecutar todo el script
 --  (Ctrl+Shift+Enter), o desde consola:   mysql -u root -p < sql/hoteles.sql
 --  Se puede ejecutar más de una vez sin perder datos: las tablas solo se crean
---  si no existen y los procedimientos se vuelven a crear.
+--  si no existen. Si la base de datos ya existía del Producto 3, el script borra
+--  los procedimientos almacenados, que con JPA ya no se usan.
 --
 --  Modelo relacional (PK subrayada con *, FK con ->):
 --
@@ -28,7 +31,18 @@
 --     intermedia de la relación muchos a muchos Reserva-Habitacion; guarda además el
 --     precio aplicado por noche.
 --   - EstadoReserva (enum) -> columna ENUM, que se corresponde uno a uno con el enum Java.
---   - Todas las claves primarias son AUTO_INCREMENT: el id lo genera MySQL al insertar.
+--   - Todas las claves primarias son AUTO_INCREMENT: el id lo genera MySQL al insertar
+--     (en JPA: @GeneratedValue(strategy = GenerationType.IDENTITY)).
+--
+--  Correspondencia con el mapeo JPA (paquete hoteles.modelo):
+--     Persona         @MappedSuperclass (sin tabla propia)
+--     Cliente         @Entity @Table(name = "cliente")
+--     Hotel           @Entity, @OneToMany(mappedBy = "hotel") habitaciones
+--     Habitacion      @Entity, @ManyToOne hotel            -> columna id_hotel
+--     Reserva         @Entity, @ManyToOne cliente y hotel  -> id_cliente, id_hotel
+--                     @OneToMany(mappedBy = "reserva", cascade = ALL) detalles
+--                     @Enumerated(STRING) estado           -> columna ENUM
+--     DetalleReserva  @Entity, @ManyToOne reserva y habitacion
 -- =============================================================================
 
 CREATE DATABASE IF NOT EXISTS RAMM_hoteles
@@ -114,20 +128,13 @@ CREATE TABLE IF NOT EXISTS detalle_reserva (
 ) ENGINE = InnoDB;
 
 -- -----------------------------------------------------------------------------
---  PROCEDIMIENTOS ALMACENADOS (todas las operaciones DML: INSERT, UPDATE, DELETE)
+--  PROCEDIMIENTOS ALMACENADOS DEL PRODUCTO 3
 --
---  Los llama la capa DAO con CallableStatement. Se ejecutan dentro de la transacción
---  que abre el modelo (hoteles.modelo.Datos), de modo que una operación que afecta a
---  varias filas se confirma entera o no se confirma.
---
---  Cuando se incumple una regla de negocio se lanza un error propio con SIGNAL
---  (SQLSTATE 45000) y un código que el DAO traduce a una excepción del modelo:
---      30001  elemento no encontrado        -> ElementoNoEncontradoException
---      30002  habitación no disponible      -> HabitacionNoDisponibleException
---      30003  operación no válida           -> OperacionInvalidaException
---  El modelo Java comprueba estas mismas reglas antes para dar mensajes claros al
---  usuario; aquí se vuelven a comprobar para que la base de datos nunca quede
---  incoherente aunque se llame a los procedimientos desde otro programa.
+--  En el Producto 4 las sentencias INSERT, UPDATE y DELETE las genera Hibernate a
+--  partir del mapeo JPA, y las reglas que comprobaban los procedimientos (que la
+--  habitación esté libre, que exista el cliente...) se comprueban en el modelo y
+--  en los DAO de JPA (hoteles.modelo.dao.jpa), bloqueando las filas afectadas con
+--  SELECT ... FOR UPDATE. Por eso se eliminan si existían de la versión anterior.
 -- -----------------------------------------------------------------------------
 
 DROP PROCEDURE IF EXISTS sp_cliente_insertar;
@@ -139,213 +146,3 @@ DROP PROCEDURE IF EXISTS sp_reserva_insertar;
 DROP PROCEDURE IF EXISTS sp_detalle_insertar;
 DROP PROCEDURE IF EXISTS sp_reserva_modificar;
 DROP PROCEDURE IF EXISTS sp_reserva_cambiar_estado;
-
-DELIMITER $$
-
-CREATE PROCEDURE sp_cliente_insertar(
-    IN  p_nombre     VARCHAR(100),
-    IN  p_apellidos  VARCHAR(150),
-    IN  p_email      VARCHAR(150),
-    IN  p_telefono   VARCHAR(30),
-    OUT p_id_cliente INT)
-BEGIN
-    -- Un email repetido lo rechaza la restricción UNIQUE uq_cliente_email (error 1062).
-    INSERT INTO cliente (nombre, apellidos, email, telefono)
-    VALUES (p_nombre, p_apellidos, p_email, p_telefono);
-    SET p_id_cliente = LAST_INSERT_ID();
-END$$
-
-CREATE PROCEDURE sp_cliente_modificar(
-    IN p_id_cliente INT,
-    IN p_nombre     VARCHAR(100),
-    IN p_apellidos  VARCHAR(150),
-    IN p_email      VARCHAR(150),
-    IN p_telefono   VARCHAR(30))
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM cliente WHERE id_cliente = p_id_cliente) THEN
-        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 30001, MESSAGE_TEXT = 'No existe el cliente indicado';
-    END IF;
-    UPDATE cliente
-       SET nombre = p_nombre, apellidos = p_apellidos, email = p_email, telefono = p_telefono
-     WHERE id_cliente = p_id_cliente;
-END$$
-
-CREATE PROCEDURE sp_cliente_eliminar(IN p_id_cliente INT)
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM cliente WHERE id_cliente = p_id_cliente) THEN
-        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 30001, MESSAGE_TEXT = 'No existe el cliente indicado';
-    END IF;
-    IF EXISTS (SELECT 1 FROM reserva WHERE id_cliente = p_id_cliente AND estado <> 'CANCELADA') THEN
-        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 30003,
-            MESSAGE_TEXT = 'No se puede eliminar un cliente con reservas activas';
-    END IF;
-    -- Las reservas canceladas del cliente (y sus detalles) se borran en cascada.
-    DELETE FROM cliente WHERE id_cliente = p_id_cliente;
-END$$
-
-CREATE PROCEDURE sp_hotel_insertar(
-    IN  p_nombre    VARCHAR(100),
-    IN  p_ciudad    VARCHAR(80),
-    IN  p_direccion VARCHAR(150),
-    OUT p_id_hotel  INT)
-BEGIN
-    INSERT INTO hotel (nombre, ciudad, direccion) VALUES (p_nombre, p_ciudad, p_direccion);
-    SET p_id_hotel = LAST_INSERT_ID();
-END$$
-
-CREATE PROCEDURE sp_habitacion_insertar(
-    IN  p_id_hotel      INT,
-    IN  p_numero        VARCHAR(10),
-    IN  p_categoria     VARCHAR(40),
-    IN  p_capacidad     INT,
-    IN  p_precio_noche  DECIMAL(10,2),
-    OUT p_id_habitacion INT)
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM hotel WHERE id_hotel = p_id_hotel) THEN
-        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 30001, MESSAGE_TEXT = 'No existe el hotel indicado';
-    END IF;
-    -- Un número repetido en el mismo hotel lo rechaza UNIQUE uq_habitacion_numero (error 1062).
-    INSERT INTO habitacion (id_hotel, numero, categoria, capacidad, precio_noche)
-    VALUES (p_id_hotel, p_numero, p_categoria, p_capacidad, p_precio_noche);
-    SET p_id_habitacion = LAST_INSERT_ID();
-END$$
-
-CREATE PROCEDURE sp_reserva_insertar(
-    IN  p_id_cliente      INT,
-    IN  p_id_hotel        INT,
-    IN  p_fecha_entrada   DATE,
-    IN  p_fecha_salida    DATE,
-    IN  p_numero_personas INT,
-    IN  p_estado          VARCHAR(10),
-    OUT p_id_reserva      INT)
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM cliente WHERE id_cliente = p_id_cliente) THEN
-        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 30001, MESSAGE_TEXT = 'No existe el cliente indicado';
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM hotel WHERE id_hotel = p_id_hotel) THEN
-        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 30001, MESSAGE_TEXT = 'No existe el hotel indicado';
-    END IF;
-    INSERT INTO reserva (id_cliente, id_hotel, fecha_entrada, fecha_salida, numero_personas, estado)
-    VALUES (p_id_cliente, p_id_hotel, p_fecha_entrada, p_fecha_salida, p_numero_personas, p_estado);
-    SET p_id_reserva = LAST_INSERT_ID();
-END$$
-
--- Añade una habitación a una reserva comprobando que sigue libre en esas fechas.
--- Bloquea la fila de la habitación (FOR UPDATE) para que dos reservas simultáneas
--- de la misma habitación no puedan pasar la comprobación a la vez.
-CREATE PROCEDURE sp_detalle_insertar(
-    IN  p_id_reserva    INT,
-    IN  p_id_habitacion INT,
-    IN  p_precio_noche  DECIMAL(10,2),
-    OUT p_id_detalle    INT)
-BEGIN
-    DECLARE v_entrada       DATE DEFAULT NULL;
-    DECLARE v_salida        DATE DEFAULT NULL;
-    DECLARE v_hotel_reserva INT  DEFAULT NULL;
-    DECLARE v_hotel_hab     INT  DEFAULT NULL;
-    DECLARE v_capacidad     INT  DEFAULT NULL;
-    DECLARE v_personas      INT  DEFAULT NULL;
-
-    SELECT fecha_entrada, fecha_salida, id_hotel, numero_personas
-      INTO v_entrada, v_salida, v_hotel_reserva, v_personas
-      FROM reserva WHERE id_reserva = p_id_reserva FOR UPDATE;
-    IF v_entrada IS NULL THEN
-        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 30001, MESSAGE_TEXT = 'No existe la reserva indicada';
-    END IF;
-
-    SELECT id_hotel, capacidad INTO v_hotel_hab, v_capacidad
-      FROM habitacion WHERE id_habitacion = p_id_habitacion FOR UPDATE;
-    IF v_hotel_hab IS NULL THEN
-        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 30001, MESSAGE_TEXT = 'No existe la habitación indicada';
-    END IF;
-    IF v_hotel_hab <> v_hotel_reserva THEN
-        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 30003,
-            MESSAGE_TEXT = 'La habitación no pertenece al hotel de la reserva';
-    END IF;
-    IF v_capacidad < v_personas THEN
-        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 30002,
-            MESSAGE_TEXT = 'La habitación no tiene capacidad suficiente para las personas de la reserva';
-    END IF;
-
-    IF EXISTS (SELECT 1
-                 FROM detalle_reserva d
-                 JOIN reserva r ON r.id_reserva = d.id_reserva
-                WHERE d.id_habitacion = p_id_habitacion
-                  AND r.id_reserva <> p_id_reserva
-                  AND r.estado <> 'CANCELADA'
-                  AND r.fecha_entrada < v_salida
-                  AND v_entrada < r.fecha_salida) THEN
-        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 30002,
-            MESSAGE_TEXT = 'La habitación no está disponible en las fechas de la reserva';
-    END IF;
-
-    INSERT INTO detalle_reserva (id_reserva, id_habitacion, precio_noche_aplicado)
-    VALUES (p_id_reserva, p_id_habitacion, p_precio_noche);
-    SET p_id_detalle = LAST_INSERT_ID();
-END$$
-
--- Cambia fechas y número de personas. Las habitaciones de la reserva deben seguir
--- libres en las nuevas fechas (sin contar la propia reserva) y tener capacidad.
-CREATE PROCEDURE sp_reserva_modificar(
-    IN p_id_reserva      INT,
-    IN p_fecha_entrada   DATE,
-    IN p_fecha_salida    DATE,
-    IN p_numero_personas INT)
-BEGIN
-    DECLARE v_estado VARCHAR(10) DEFAULT NULL;
-    DECLARE v_bloqueadas INT DEFAULT 0;
-
-    SELECT estado INTO v_estado FROM reserva WHERE id_reserva = p_id_reserva FOR UPDATE;
-    IF v_estado IS NULL THEN
-        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 30001, MESSAGE_TEXT = 'No existe la reserva indicada';
-    END IF;
-    IF v_estado = 'CANCELADA' THEN
-        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 30003,
-            MESSAGE_TEXT = 'No se puede modificar una reserva cancelada';
-    END IF;
-
-    -- Bloquea las habitaciones de la reserva mientras se comprueba su disponibilidad.
-    SELECT COUNT(*) INTO v_bloqueadas
-      FROM habitacion h
-      JOIN detalle_reserva d ON d.id_habitacion = h.id_habitacion
-     WHERE d.id_reserva = p_id_reserva
-       FOR UPDATE;
-
-    IF EXISTS (SELECT 1
-                 FROM detalle_reserva d
-                 JOIN habitacion h ON h.id_habitacion = d.id_habitacion
-                WHERE d.id_reserva = p_id_reserva AND h.capacidad < p_numero_personas) THEN
-        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 30002,
-            MESSAGE_TEXT = 'Una habitación de la reserva no tiene capacidad para ese número de personas';
-    END IF;
-
-    IF EXISTS (SELECT 1
-                 FROM detalle_reserva propio
-                 JOIN detalle_reserva otro ON otro.id_habitacion = propio.id_habitacion
-                                          AND otro.id_reserva <> propio.id_reserva
-                 JOIN reserva r ON r.id_reserva = otro.id_reserva
-                WHERE propio.id_reserva = p_id_reserva
-                  AND r.estado <> 'CANCELADA'
-                  AND r.fecha_entrada < p_fecha_salida
-                  AND p_fecha_entrada < r.fecha_salida) THEN
-        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 30002,
-            MESSAGE_TEXT = 'Una habitación de la reserva no está disponible en las nuevas fechas';
-    END IF;
-
-    UPDATE reserva
-       SET fecha_entrada = p_fecha_entrada, fecha_salida = p_fecha_salida,
-           numero_personas = p_numero_personas
-     WHERE id_reserva = p_id_reserva;
-END$$
-
-CREATE PROCEDURE sp_reserva_cambiar_estado(
-    IN p_id_reserva INT,
-    IN p_estado     VARCHAR(10))
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM reserva WHERE id_reserva = p_id_reserva) THEN
-        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 30001, MESSAGE_TEXT = 'No existe la reserva indicada';
-    END IF;
-    UPDATE reserva SET estado = p_estado WHERE id_reserva = p_id_reserva;
-END$$
-
-DELIMITER ;

@@ -8,7 +8,8 @@ import hoteles.controlador.ReservaControlador;
 import hoteles.modelo.Datos;
 
 /** Punto de entrada: crea el Modelo, un controlador por cada área y una vista por cada área. */
-public class Main {
+public class
+        Main {
 
     public static void main(String[] args) {
         Datos datos = new Datos();

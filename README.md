@@ -1,76 +1,97 @@
-# RAMM - Gestión de hotel (FP447, Producto 3: persistencia en base de datos)
+# RAMM - Gestión de hotel (FP447, Producto 4: implementación mediante ORM)
 
-Aplicación de consola en Java con patrón MVC. Respecto al Producto 2, los datos ya no viven en memoria:
-se guardan en una base de datos MySQL mediante JDBC. Además, siguiendo el comentario del Producto 2, la
-Vista y el Controlador, antes de una sola clase cada uno, se han repartido por áreas (clientes, hoteles,
-habitaciones y reservas).
+Aplicación de consola en Java con patrón MVC. Respecto al Producto 3, la persistencia ya no se hace con
+JDBC (SQL escrito a mano y procedimientos almacenados), sino con **mapeo objeto-relacional (ORM)** usando
+**Jakarta Persistence (JPA) 3.1** con **Hibernate ORM 6.6** como proveedor, sobre la misma base de datos
+**MySQL**.
+
+## Qué ha cambiado respecto al Producto 3
+
+| Parte | Producto 3 (JDBC) | Producto 4 (JPA) |
+|---|---|---|
+| Modelo (`hoteles.modelo`) | Clases Java normales | Mismas clases, anotadas como entidades (`@Entity`, `@Table`, `@Column`, `@ManyToOne`, `@OneToMany`...) |
+| DAO | `dao.mysql.MySQL*DAO`: `PreparedStatement` / `CallableStatement` | `dao.jpa.JPA*DAO`: `EntityManager` (`persist`, `find`, `remove`), JPQL y Criteria API |
+| Conexión y transacciones | `ConexionBD` (una `Connection`) | `GestorJPA` (`EntityManagerFactory` + `EntityManager` + `EntityTransaction`) |
+| INSERT / UPDATE / DELETE | Procedimientos almacenados | Los genera Hibernate a partir del mapeo |
+| Reglas en la BD | `SIGNAL` en los procedimientos | Comprobación en los DAO JPA con bloqueo `PESSIMISTIC_WRITE` (SELECT ... FOR UPDATE) |
+| `Datos`, controladores y vistas | | **Sin cambios** (solo comentarios) |
+
+Gracias a las interfaces DAO y a la `DAOFactory` del Producto 3, cambiar JDBC por JPA no ha obligado a
+tocar la lógica de negocio, los controladores ni las vistas: el MVC se mantiene igual.
 
 ## Estructura
 
 ```
-sql/hoteles.sql                      Script: base de datos, tablas, claves y procedimientos almacenados
+sql/hoteles.sql                      Script: base de datos, tablas y claves (borra los procedimientos del P3)
 src/main/java/hoteles
-├── modelo        Dominio (Cliente, Hotel, Habitacion, Reserva...), Datos y excepciones propias
+├── modelo        Entidades JPA (Cliente, Hotel, Habitacion, Reserva, DetalleReserva; Persona es
+│   │             @MappedSuperclass), Datos (lógica de negocio) y excepciones propias
 │   └── dao       Interfaces DAO, DAOFactory (patrón Factory), Transaccion, PersistenciaException
-│       └── mysql Implementaciones MySQL: ConexionBD (utilidad de conexión), MySQL*DAO, ErroresSQL
+│       └── jpa   GestorJPA, JPATransaccion, JPADAOFactory, JPAClienteDAO, JPAHotelDAO,
+│                 JPAHabitacionDAO, JPAReservaDAO, ErroresJPA
 ├── controlador   ClienteControlador, HotelControlador, HabitacionControlador, ReservaControlador
 │                 e InicioControlador (únicos puentes entre vista y modelo)
 └── vista         MenuVista, ClienteVista, HotelVista, HabitacionVista, ReservaVista,
                   Consola (lectura y validación de datos), SelectorHotel y Main
-src/main/resources/bd.properties     Configuración de conexión por defecto
-src/test/java/hoteles/modelo         Pruebas JUnit 5
+src/main/resources/META-INF/persistence.xml   Unidad de persistencia JPA "RAMM"
+src/main/resources/bd.properties               Configuración de conexión por defecto
+src/test/java/hoteles/modelo                   Pruebas JUnit 5
 ```
 
 ## Puesta en marcha
 
-1. Ejecutar `sql/hoteles.sql` en MySQL 8.0.16 o superior (crea la base `RAMM_hoteles`; se puede lanzar varias veces):
-   `mysql -u root -p < sql/hoteles.sql`
-2. Indicar usuario y contraseña. Se puede editar `bd.properties`, o mejor crear un fichero
-   `bd.local.properties` junto al proyecto (está en `.gitignore`) con las claves `bd.url`, `bd.usuario`
-   y `bd.password`. Orden de prioridad: `-Dbd.xxx` en la JVM > `bd.local.properties` > `bd.properties`.
-3. Ejecutar:
-   - Desde el IDE: abrir como proyecto Maven y ejecutar `hoteles.vista.Main`.
-   - Con Maven: `mvn package` y `java -jar target/RAMM-1.0.jar` (el jar incluye el driver MySQL).
+1. Ejecutar `sql/hoteles.sql` en MySQL 8.0.16 o superior (crea la base `RAMM_hoteles`; se puede lanzar
+   varias veces y no borra datos). Si ya existía la base del Producto 3, se aprovecha tal cual.
+2. Usuario y contraseña: en `bd.properties`, o mejor en un fichero `bd.local.properties` junto al proyecto
+   (está en `.gitignore`) con `bd.url`, `bd.usuario` y `bd.password`.
+   Prioridad: `-Dbd.xxx` en la JVM > `bd.local.properties` > `bd.properties`.
+3. Abrir como proyecto Maven (IntelliJ descarga Hibernate y el driver de MySQL) y ejecutar
+   `hoteles.vista.Main`. O bien: `mvn package` y `java -jar target/RAMM-1.0.jar`.
 
-Al arrancar pregunta si se quieren cargar datos de ejemplo; solo se cargan si la base está vacía.
-Las fechas se pueden escribir como `dd/MM/yyyy` o `yyyy-MM-dd`.
+Para ver el SQL que genera Hibernate mientras se usa el programa: `bd.mostrar_sql=true`.
 
-## Persistencia
+## Mapeo objeto-relacional
 
-- **DAO**: una interfaz por entidad (`ClienteDAO`, `HotelDAO`, `HabitacionDAO`, `ReservaDAO`) y su
-  implementación MySQL. `Datos` solo conoce las interfaces.
-- **Factory**: `DAOFactory.obtener()` devuelve la fábrica del motor indicado en `bd.tipo`
-  (hoy solo `MYSQL`); cambiar de motor no obligaría a tocar `Datos`.
-- **Conexión**: `ConexionBD` centraliza la conexión (una sola, perezosa, con reconexión) y las transacciones.
-- **Transacciones**: `try (Transaccion tx = fabrica.iniciarTransaccion()) { ...; tx.confirmar(); }`.
-  Si no se confirma, al cerrar se hace ROLLBACK. Las transacciones anidadas se unen a la externa.
-- **Procedimientos almacenados**: todas las operaciones de inserción, modificación y borrado
-  (`sp_cliente_*`, `sp_hotel_insertar`, `sp_habitacion_insertar`, `sp_reserva_*`, `sp_detalle_insertar`)
-  se ejecutan con `CallableStatement`. Las consultas usan `PreparedStatement`.
-- **Inyección SQL**: ningún valor del usuario se concatena en el SQL; siempre se pasa como parámetro.
-- Las reglas de negocio siguen en Java; los procedimientos repiten las críticas (habitación libre,
-  existencia) con `SIGNAL`, que `ErroresSQL` traduce a las excepciones propias.
-- Los errores técnicos de la base lanzan `PersistenciaException` (sin comprobar), que la Vista muestra
-  sin cerrar el programa.
+| Clase | Tabla | Anotaciones principales |
+|---|---|---|
+| `Persona` (abstracta) | (ninguna) | `@MappedSuperclass`: sus atributos van a la tabla de `Cliente` |
+| `Cliente` | `cliente` | `@Id @GeneratedValue(IDENTITY)`, email `unique` |
+| `Hotel` | `hotel` | `@OneToMany(mappedBy="hotel", cascade=ALL, orphanRemoval=true) @OrderBy` |
+| `Habitacion` | `habitacion` | `@ManyToOne(LAZY) @JoinColumn("id_hotel")`, `@UniqueConstraint(id_hotel, numero)` |
+| `Reserva` | `reserva` | `@ManyToOne` cliente y hotel, `@OneToMany(mappedBy="reserva", cascade=ALL)` detalles, `@Enumerated(STRING)` estado |
+| `DetalleReserva` | `detalle_reserva` | `@ManyToOne` reserva y habitación (tabla intermedia N:M con atributo propio) |
+
+- Cada entidad tiene un constructor sin parámetros `protected` (lo exige JPA) y los constructores y setters
+  con validación del Producto 2 se mantienen. JPA accede a los atributos directamente (acceso por campo),
+  así que las validaciones no interfieren al leer de la base de datos.
+- Las relaciones bidireccionales se mantienen en los dos sentidos desde el propio modelo:
+  `Hotel.anadirHabitacion()` y `Reserva.anadirDetalle()` asignan también el lado propietario.
+- Las consultas usan `JOIN FETCH` para traer cada hotel con sus habitaciones, y cada reserva con su
+  cliente, hotel y detalles, en una sola consulta (se evita el problema de las N+1 consultas).
+- `filtrar` de reservas usa la **Criteria API**; el resto de consultas usan **JPQL** con parámetros con
+  nombre (`:email`), por lo que no es posible la inyección de SQL.
+- Transacciones: `try (Transaccion tx = fabrica.iniciarTransaccion()) { ...; tx.confirmar(); }`. Si no se
+  confirma, se hace ROLLBACK. Las anidadas se unen a la externa. Cada operación de escritura de un DAO abre
+  también su transacción (o se une a la que ya haya). Tras un ROLLBACK se descarta el `EntityManager` para
+  que no queden en memoria objetos con cambios no guardados.
+- Los errores de restricciones de MySQL (email o número de habitación repetidos) se traducen a las
+  excepciones propias (`ElementoDuplicadoException`); los errores técnicos, a `PersistenciaException`.
 
 ## Pruebas
 
-`mvn test`. Las pruebas de persistencia crean y borran la base `RAMM_hoteles_test`, así que necesitan un MySQL
-accesible con la misma configuración; si no lo hay, se omiten.
-
-## Nota
-
-`Repositorio<T>` (Producto 2) se conserva en el proyecto, pero `Datos` ya no lo utiliza.
+`mvn test`. Las pruebas de persistencia crean y borran la base `RAMM_hoteles_test`, así que necesitan un
+MySQL accesible con la misma configuración; si no lo hay, se omiten. Incluyen pruebas propias del mapeo:
+relaciones en los dos sentidos, cascadas al borrar, traducción de restricciones UNIQUE, habitaciones de otro
+hotel, transacciones que se deshacen enteras y lectura de nuevo tras reiniciar el `EntityManager`.
 
 ## Decisiones de diseño
 
 - Las vistas no importan nada del paquete modelo; los controladores les devuelven textos y tipos básicos.
 - `Main` crea el modelo (`Datos`), un controlador y una vista por área, y las conecta entre sí.
-- Modelo relacional: `cliente`, `hotel`, `habitacion` (1 hotel : N habitaciones), `reserva` y
-  `detalle_reserva` (tabla N:M entre reserva y habitación, con el precio aplicado). Todas las claves
-  primarias son AUTO_INCREMENT; el código lo asigna la base de datos.
-- En memoria, `ArrayList` para las habitaciones de cada hotel y los detalles de cada reserva.
-- Excepciones propias: `ElementoDuplicadoException`, `ElementoNoEncontradoException`,
-  `HabitacionNoDisponibleException` y `OperacionInvalidaException`.
+- El esquema lo crea `sql/hoteles.sql` (con CHECK, índices y collation sin acentos) y JPA no lo modifica
+  (`schema-generation = none`).
+- Se ha retirado la implementación JDBC del Producto 3 (paquete `dao.mysql`) y sus procedimientos
+  almacenados. Sigue en el historial de Git (rama/commit del Producto 3).
+- `Repositorio<T>` (Producto 2) se conserva en el proyecto, pero `Datos` no lo utiliza.
 - Una habitación no está disponible si otra reserva no cancelada se solapa con el rango
   [entrada, salida); el día de salida queda libre para una nueva entrada.
