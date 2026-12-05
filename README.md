@@ -1,6 +1,6 @@
 # RAMM - Gestión de hotel (FP447, Producto 4: implementación mediante ORM)
 
-Aplicación de consola en Java con patrón MVC. Respecto al Producto 3, la persistencia ya no se hace con
+Aplicación de escritorio (JavaFX) en Java con patrón MVC; la versión de consola se conserva. Respecto al Producto 3, la persistencia ya no se hace con
 JDBC (SQL escrito a mano y procedimientos almacenados), sino con **mapeo objeto-relacional (ORM)** usando
 **Jakarta Persistence (JPA) 3.1** con **Hibernate ORM 6.6** como proveedor, sobre la misma base de datos
 **MySQL**.
@@ -14,7 +14,8 @@ JDBC (SQL escrito a mano y procedimientos almacenados), sino con **mapeo objeto-
 | Conexión y transacciones | `ConexionBD` (una `Connection`) | `GestorJPA` (`EntityManagerFactory` + `EntityManager` + `EntityTransaction`) |
 | INSERT / UPDATE / DELETE | Procedimientos almacenados | Los genera Hibernate a partir del mapeo |
 | Reglas en la BD | `SIGNAL` en los procedimientos | Comprobación en los DAO JPA con bloqueo `PESSIMISTIC_WRITE` (SELECT ... FOR UPDATE) |
-| `Datos`, controladores y vistas | | **Sin cambios** (solo comentarios) |
+| `Datos`, controladores y vistas | | **Sin cambios** por el ORM (solo comentarios) |
+| Interfaz | Consola | **Aplicación de escritorio JavaFX** (la consola se conserva) |
 
 Gracias a las interfaces DAO y a la `DAOFactory` del Producto 3, cambiar JDBC por JPA no ha obligado a
 tocar la lógica de negocio, los controladores ni las vistas: el MVC se mantiene igual.
@@ -32,7 +33,9 @@ src/main/java/hoteles
 ├── controlador   ClienteControlador, HotelControlador, HabitacionControlador, ReservaControlador
 │                 e InicioControlador (únicos puentes entre vista y modelo)
 └── vista         MenuVista, ClienteVista, HotelVista, HabitacionVista, ReservaVista,
-                  Consola (lectura y validación de datos), SelectorHotel y Main
+    │             Consola (lectura y validación de datos), SelectorHotel y Main (versión de consola)
+    └── fx        Aplicación de escritorio JavaFX: MainFX, AppFX, un panel por pestaña
+                  (Clientes, Hoteles, Habitaciones, Reservas, Consultas), Formularios y Dialogos
 src/main/resources/META-INF/persistence.xml   Unidad de persistencia JPA "RAMM"
 src/main/resources/bd.properties               Configuración de conexión por defecto
 src/test/java/hoteles/modelo                   Pruebas JUnit 5
@@ -45,10 +48,28 @@ src/test/java/hoteles/modelo                   Pruebas JUnit 5
 2. Usuario y contraseña: en `bd.properties`, o mejor en un fichero `bd.local.properties` junto al proyecto
    (está en `.gitignore`) con `bd.url`, `bd.usuario` y `bd.password`.
    Prioridad: `-Dbd.xxx` en la JVM > `bd.local.properties` > `bd.properties`.
-3. Abrir como proyecto Maven (IntelliJ descarga Hibernate y el driver de MySQL) y ejecutar
-   `hoteles.vista.Main`. O bien: `mvn package` y `java -jar target/RAMM-1.0.jar`.
+3. Abrir como proyecto Maven (IntelliJ descarga Hibernate, JavaFX y el driver de MySQL) y ejecutar
+   `hoteles.vista.fx.MainFX`. O bien: `mvn javafx:run`, o `mvn package` y `java -jar target/RAMM-1.0.jar`.
+4. La versión de consola sigue disponible ejecutando `hoteles.vista.Main`.
+
+En la aplicación de escritorio, los datos de ejemplo se cargan desde el menú *Archivo → Cargar datos de ejemplo*.
 
 Para ver el SQL que genera Hibernate mientras se usa el programa: `bd.mostrar_sql=true`.
+
+## Aplicación de escritorio (JavaFX)
+
+Interfaz gráfica con **JavaFX 21** que sustituye a la consola manteniendo el MVC:
+
+- **Vista** (`hoteles.vista.fx`): una pestaña por área. *Clientes* (buscar, alta, modificar, eliminar y ver
+  sus reservas), *Hoteles* (alta, detalle y disponibilidad), *Habitaciones* (alta y filtros por categoría,
+  capacidad y fechas), *Reservas* (buscar habitaciones libres, crear, confirmar, cancelar, modificar e
+  importe) y *Consultas* (filtros por estado, fechas, cliente y hotel).
+- **Controlador**: los mismos controladores que la consola. Para las listas devuelven `Opcion`
+  (identificador + texto), así la vista no importa ninguna clase del modelo.
+- **Modelo y persistencia**: sin cambios; todo pasa por `Datos` y los DAO JPA.
+- Los errores del modelo (duplicados, habitación no disponible...) se muestran en un diálogo y la
+  aplicación sigue funcionando. Al cerrar la ventana, `GestorJPA` cierra la conexión.
+- `MainFX` no hereda de `Application` para que el jar se pueda ejecutar sin configurar el module-path.
 
 ## Mapeo objeto-relacional
 
@@ -87,7 +108,8 @@ hotel, transacciones que se deshacen enteras y lectura de nuevo tras reiniciar e
 ## Decisiones de diseño
 
 - Las vistas no importan nada del paquete modelo; los controladores les devuelven textos y tipos básicos.
-- `Main` crea el modelo (`Datos`), un controlador y una vista por área, y las conecta entre sí.
+- `Main` (consola) y `AppFX` (escritorio) crean el modelo (`Datos`), un controlador por área y sus vistas,
+  y las conectan entre sí.
 - El esquema lo crea `sql/hoteles.sql` (con CHECK, índices y collation sin acentos) y JPA no lo modifica
   (`schema-generation = none`).
 - Se ha retirado la implementación JDBC del Producto 3 (paquete `dao.mysql`) y sus procedimientos
