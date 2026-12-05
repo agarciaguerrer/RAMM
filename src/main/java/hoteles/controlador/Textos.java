@@ -16,4 +16,13 @@ final class Textos {
         }
         return textos;
     }
+
+    /** Convierte cada elemento en una {@link Opcion}: su id (con la función indicada) y su toString(). */
+    static <T> List<Opcion> aOpciones(List<T> elementos, java.util.function.ToIntFunction<T> id) {
+        List<Opcion> opciones = new ArrayList<>();
+        for (T elemento : elementos) {
+            opciones.add(new Opcion(id.applyAsInt(elemento), elemento.toString()));
+        }
+        return opciones;
+    }
 }

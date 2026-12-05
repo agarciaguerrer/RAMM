@@ -1,5 +1,6 @@
 package hoteles.controlador;
 
+import hoteles.modelo.Cliente;
 import hoteles.modelo.Datos;
 import hoteles.modelo.Validaciones;
 
@@ -70,5 +71,20 @@ public class ClienteControlador {
 
     public void validarCliente(int idCliente) throws Exception {
         datos.buscarCliente(idCliente);
+    }
+
+    // ------------------------------------------------------------ para la vista gráfica
+
+    /** Clientes para una lista seleccionable. Con texto vacío devuelve todos. */
+    public List<Opcion> opcionesClientes(String texto) {
+        List<Cliente> clientes = texto == null || texto.isBlank()
+                ? datos.listarClientes() : datos.buscarClientes(texto);
+        return Textos.aOpciones(clientes, Cliente::getIdCliente);
+    }
+
+    /** Nombre, apellidos, email y teléfono del cliente, para rellenar el formulario de edición. */
+    public String[] camposCliente(int idCliente) throws Exception {
+        Cliente c = datos.buscarCliente(idCliente);
+        return new String[] {c.getNombre(), c.getApellidos(), c.getEmail(), c.getTelefono()};
     }
 }
