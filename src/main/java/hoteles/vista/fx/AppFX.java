@@ -44,7 +44,8 @@ public class AppFX extends Application {
         pestanas.getTabs().addAll(
                 pestana("Clientes", new ClientesPanel(clientes)),
                 pestana("Hoteles", new HotelesPanel(hoteles)),
-                pestana("Habitaciones", new HabitacionesPanel(hoteles, habitaciones)));
+                pestana("Habitaciones", new HabitacionesPanel(hoteles, habitaciones)),
+                pestana("Reservas", new ReservasPanel(reservas, clientes, hoteles, habitaciones)));
         // Al cambiar de pestaña se vuelven a leer los datos, por si se modificaron en otra
         pestanas.getSelectionModel().selectedItemProperty().addListener((obs, antes, ahora) -> refrescar(ahora));
 

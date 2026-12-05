@@ -2,8 +2,10 @@ package hoteles.controlador;
 
 import hoteles.modelo.Datos;
 import hoteles.modelo.EstadoReserva;
+import hoteles.modelo.Reserva;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 /** Controlador de reservas: puente entre las Vistas de reservas y el Modelo. */
@@ -85,5 +87,23 @@ public class ReservaControlador {
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Estado no válido. Usa PENDIENTE, CONFIRMADA o CANCELADA");
         }
+    }
+
+    // ------------------------------------------------------------ para la vista gráfica
+
+    /** Reservas que cumplen los filtros (los que son null no se aplican), para una lista seleccionable. */
+    public List<Opcion> opcionesReservas(String estado, LocalDate fechaEntrada, LocalDate fechaSalida,
+                                         Integer idCliente, Integer idHotel) {
+        return Textos.aOpciones(datos.consultarReservas(convertirEstado(estado), fechaEntrada, fechaSalida,
+                idCliente, idHotel), Reserva::getIdReserva);
+    }
+
+    /** Estados posibles de una reserva, para el filtro de la consulta. */
+    public List<String> estadosReserva() {
+        List<String> estados = new ArrayList<>();
+        for (EstadoReserva e : EstadoReserva.values()) {
+            estados.add(e.name());
+        }
+        return estados;
     }
 }
