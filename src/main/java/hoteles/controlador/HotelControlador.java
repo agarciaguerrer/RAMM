@@ -1,6 +1,7 @@
 package hoteles.controlador;
 
 import hoteles.modelo.Datos;
+import hoteles.modelo.Hotel;
 import hoteles.modelo.Validaciones;
 
 import java.time.LocalDate;
@@ -56,5 +57,14 @@ public class HotelControlador {
 
     public void validarHotel(int idHotel) throws Exception {
         datos.buscarHotel(idHotel);
+    }
+
+    // ------------------------------------------------------------ para la vista gráfica
+
+    /** Hoteles para una lista o un desplegable. Con ciudad vacía devuelve todos. */
+    public List<Opcion> opcionesHoteles(String ciudad) {
+        List<Hotel> hoteles = ciudad == null || ciudad.isBlank()
+                ? datos.listarHoteles() : datos.buscarHotelesPorCiudad(ciudad);
+        return Textos.aOpciones(hoteles, Hotel::getIdHotel);
     }
 }

@@ -1,6 +1,7 @@
 package hoteles.controlador;
 
 import hoteles.modelo.Datos;
+import hoteles.modelo.Habitacion;
 import hoteles.modelo.Validaciones;
 
 import java.time.LocalDate;
@@ -62,5 +63,13 @@ public class HabitacionControlador {
     /** Fechas de entrada y salida coherentes (también las usan las reservas). */
     public void validarRango(LocalDate entrada, LocalDate salida) throws Exception {
         datos.comprobarRango(entrada, salida);
+    }
+
+    // ------------------------------------------------------------ para la vista gráfica
+
+    /** Habitaciones libres del hotel en esas fechas, para elegirlas al crear una reserva. */
+    public List<Opcion> opcionesHabitacionesDisponibles(int idHotel, LocalDate entrada, LocalDate salida)
+            throws Exception {
+        return Textos.aOpciones(datos.habitacionesDisponibles(idHotel, entrada, salida), Habitacion::getIdHabitacion);
     }
 }
