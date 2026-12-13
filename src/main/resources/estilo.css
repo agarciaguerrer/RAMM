@@ -1,0 +1,5 @@
+.root { -fx-font-size: 13px; }
+.lista { -fx-font-family: "Consolas", "DejaVu Sans Mono", monospace; -fx-font-size: 12px; }
+.aviso { -fx-text-fill: #b00020; }
+.barra-estado { -fx-padding: 4 10 4 10; -fx-background-color: #eeeeee; -fx-border-color: #cccccc; -fx-border-width: 1 0 0 0; }
+.button { -fx-padding: 5 12 5 12; }

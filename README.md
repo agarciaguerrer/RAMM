@@ -1,97 +1,56 @@
-# RAMM - Gestión de hotel (FP447, Producto 4: implementación mediante ORM)
+# RAMM - Gestión de hotel (FP447, Producto 5: interfaz gráfica con JavaFX)
 
-Aplicación de consola en Java con patrón MVC. Respecto al Producto 3, la persistencia ya no se hace con
-JDBC (SQL escrito a mano y procedimientos almacenados), sino con **mapeo objeto-relacional (ORM)** usando
-**Jakarta Persistence (JPA) 3.1** con **Hibernate ORM 6.6** como proveedor, sobre la misma base de datos
-**MySQL**.
+Aplicación de escritorio en Java con patrón MVC. Respecto al Producto 4, **solo ha cambiado la capa Vista**: en
+lugar de menús por consola, la aplicación tiene una ventana con **JavaFX**. El Modelo (entidades JPA, `Datos`,
+DAO con Hibernate) y los Controladores son exactamente los mismos.
 
-## Qué ha cambiado respecto al Producto 3
+## Qué ha cambiado respecto al Producto 4
 
-| Parte | Producto 3 (JDBC) | Producto 4 (JPA) |
+| Parte | Producto 4 | Producto 5 |
 |---|---|---|
-| Modelo (`hoteles.modelo`) | Clases Java normales | Mismas clases, anotadas como entidades (`@Entity`, `@Table`, `@Column`, `@ManyToOne`, `@OneToMany`...) |
-| DAO | `dao.mysql.MySQL*DAO`: `PreparedStatement` / `CallableStatement` | `dao.jpa.JPA*DAO`: `EntityManager` (`persist`, `find`, `remove`), JPQL y Criteria API |
-| Conexión y transacciones | `ConexionBD` (una `Connection`) | `GestorJPA` (`EntityManagerFactory` + `EntityManager` + `EntityTransaction`) |
-| INSERT / UPDATE / DELETE | Procedimientos almacenados | Los genera Hibernate a partir del mapeo |
-| Reglas en la BD | `SIGNAL` en los procedimientos | Comprobación en los DAO JPA con bloqueo `PESSIMISTIC_WRITE` (SELECT ... FOR UPDATE) |
-| `Datos`, controladores y vistas | | **Sin cambios** (solo comentarios) |
+| Vista (`hoteles.vista`) | Consola: `MenuVista`, `Consola`, `SelectorHotel`, vistas con `Scanner` y `System.out` | JavaFX: `Aplicacion` (ventana con pestañas), `ClienteVista`, `HotelVista`, `HabitacionVista`, `ReservaVista`, `ConsultaVista`, `Formulario` y `Ui` |
+| Punto de entrada | `Main` crea los objetos y arranca el menú | `Main` lanza `Aplicacion` (JavaFX); `Aplicacion` crea `Datos` y los controladores |
+| Controladores, `Datos`, DAO, entidades | | **Sin cambios** |
+| Dependencias (`pom.xml`) | JPA, Hibernate, MySQL | Se añade `javafx-controls` y el plugin `javafx-maven-plugin` |
 
-Gracias a las interfaces DAO y a la `DAOFactory` del Producto 3, cambiar JDBC por JPA no ha obligado a
-tocar la lógica de negocio, los controladores ni las vistas: el MVC se mantiene igual.
-
-## Estructura
+## Estructura de la vista
 
 ```
-sql/hoteles.sql                      Script: base de datos, tablas y claves (borra los procedimientos del P3)
-src/main/java/hoteles
-├── modelo        Entidades JPA (Cliente, Hotel, Habitacion, Reserva, DetalleReserva; Persona es
-│   │             @MappedSuperclass), Datos (lógica de negocio) y excepciones propias
-│   └── dao       Interfaces DAO, DAOFactory (patrón Factory), Transaccion, PersistenciaException
-│       └── jpa   GestorJPA, JPATransaccion, JPADAOFactory, JPAClienteDAO, JPAHotelDAO,
-│                 JPAHabitacionDAO, JPAReservaDAO, ErroresJPA
-├── controlador   ClienteControlador, HotelControlador, HabitacionControlador, ReservaControlador
-│                 e InicioControlador (únicos puentes entre vista y modelo)
-└── vista         MenuVista, ClienteVista, HotelVista, HabitacionVista, ReservaVista,
-                  Consola (lectura y validación de datos), SelectorHotel y Main
-src/main/resources/META-INF/persistence.xml   Unidad de persistencia JPA "RAMM"
-src/main/resources/bd.properties               Configuración de conexión por defecto
-src/test/java/hoteles/modelo                   Pruebas JUnit 5
+Aplicacion        Ventana principal: menú Archivo, pestañas, barra de estado y arranque
+ClienteVista      Pestaña Clientes: listar, buscar, añadir, modificar, eliminar y ver sus reservas
+HotelVista        Pestaña Hoteles: listar, buscar por ciudad, añadir (con sus habitaciones) y habitaciones disponibles
+HabitacionVista   Pestaña Habitaciones: listar por hotel, disponibles por fechas, filtrar por categoría y personas, añadir
+ReservaVista      Pestaña Reservas: crear, ver detalle, modificar, confirmar, cancelar y calcular importe
+ConsultaVista     Pestaña Consulta de reservas: filtros opcionales (estado, fechas, cliente y hotel)
+Formulario        Ventana de formulario con validación en vivo a través de los controladores
+Ui                Utilidades: avisos de error, confirmaciones, listas y lectura del id de la línea seleccionada
+src/main/resources/estilo.css   Estilos de la ventana
 ```
 
 ## Puesta en marcha
 
-1. Ejecutar `sql/hoteles.sql` en MySQL 8.0.16 o superior (crea la base `RAMM_hoteles`; se puede lanzar
-   varias veces y no borra datos). Si ya existía la base del Producto 3, se aprovecha tal cual.
-2. Usuario y contraseña: en `bd.properties`, o mejor en un fichero `bd.local.properties` junto al proyecto
-   (está en `.gitignore`) con `bd.url`, `bd.usuario` y `bd.password`.
-   Prioridad: `-Dbd.xxx` en la JVM > `bd.local.properties` > `bd.properties`.
-3. Abrir como proyecto Maven (IntelliJ descarga Hibernate y el driver de MySQL) y ejecutar
-   `hoteles.vista.Main`. O bien: `mvn package` y `java -jar target/RAMM-1.0.jar`.
+1. Ejecutar `sql/hoteles.sql` en MySQL 8 (crea la base `RAMM_hoteles`).
+2. Poner el usuario y la contraseña en `bd.local.properties` (junto al proyecto, ignorado por Git) o en
+   `src/main/resources/bd.properties`.
+3. Abrir la carpeta como proyecto Maven en IntelliJ y ejecutar `hoteles.vista.Main`, o desde la terminal:
+   - `mvn javafx:run`
+   - `mvn package` y `java -jar target/RAMM-1.0.jar`
 
-Para ver el SQL que genera Hibernate mientras se usa el programa: `bd.mostrar_sql=true`.
-
-## Mapeo objeto-relacional
-
-| Clase | Tabla | Anotaciones principales |
-|---|---|---|
-| `Persona` (abstracta) | (ninguna) | `@MappedSuperclass`: sus atributos van a la tabla de `Cliente` |
-| `Cliente` | `cliente` | `@Id @GeneratedValue(IDENTITY)`, email `unique` |
-| `Hotel` | `hotel` | `@OneToMany(mappedBy="hotel", cascade=ALL, orphanRemoval=true) @OrderBy` |
-| `Habitacion` | `habitacion` | `@ManyToOne(LAZY) @JoinColumn("id_hotel")`, `@UniqueConstraint(id_hotel, numero)` |
-| `Reserva` | `reserva` | `@ManyToOne` cliente y hotel, `@OneToMany(mappedBy="reserva", cascade=ALL)` detalles, `@Enumerated(STRING)` estado |
-| `DetalleReserva` | `detalle_reserva` | `@ManyToOne` reserva y habitación (tabla intermedia N:M con atributo propio) |
-
-- Cada entidad tiene un constructor sin parámetros `protected` (lo exige JPA) y los constructores y setters
-  con validación del Producto 2 se mantienen. JPA accede a los atributos directamente (acceso por campo),
-  así que las validaciones no interfieren al leer de la base de datos.
-- Las relaciones bidireccionales se mantienen en los dos sentidos desde el propio modelo:
-  `Hotel.anadirHabitacion()` y `Reserva.anadirDetalle()` asignan también el lado propietario.
-- Las consultas usan `JOIN FETCH` para traer cada hotel con sus habitaciones, y cada reserva con su
-  cliente, hotel y detalles, en una sola consulta (se evita el problema de las N+1 consultas).
-- `filtrar` de reservas usa la **Criteria API**; el resto de consultas usan **JPQL** con parámetros con
-  nombre (`:email`), por lo que no es posible la inyección de SQL.
-- Transacciones: `try (Transaccion tx = fabrica.iniciarTransaccion()) { ...; tx.confirmar(); }`. Si no se
-  confirma, se hace ROLLBACK. Las anidadas se unen a la externa. Cada operación de escritura de un DAO abre
-  también su transacción (o se une a la que ya haya). Tras un ROLLBACK se descarta el `EntityManager` para
-  que no queden en memoria objetos con cambios no guardados.
-- Los errores de restricciones de MySQL (email o número de habitación repetidos) se traducen a las
-  excepciones propias (`ElementoDuplicadoException`); los errores técnicos, a `PersistenciaException`.
-
-## Pruebas
-
-`mvn test`. Las pruebas de persistencia crean y borran la base `RAMM_hoteles_test`, así que necesitan un
-MySQL accesible con la misma configuración; si no lo hay, se omiten. Incluyen pruebas propias del mapeo:
-relaciones en los dos sentidos, cascadas al borrar, traducción de restricciones UNIQUE, habitaciones de otro
-hotel, transacciones que se deshacen enteras y lectura de nuevo tras reiniciar el `EntityManager`.
+Al arrancar pregunta si se quieren cargar los datos de ejemplo (también está en el menú Archivo).
 
 ## Decisiones de diseño
 
-- Las vistas no importan nada del paquete modelo; los controladores les devuelven textos y tipos básicos.
-- `Main` crea el modelo (`Datos`), un controlador y una vista por área, y las conecta entre sí.
-- El esquema lo crea `sql/hoteles.sql` (con CHECK, índices y collation sin acentos) y JPA no lo modifica
-  (`schema-generation = none`).
-- Se ha retirado la implementación JDBC del Producto 3 (paquete `dao.mysql`) y sus procedimientos
-  almacenados. Sigue en el historial de Git (rama/commit del Producto 3).
-- `Repositorio<T>` (Producto 2) se conserva en el proyecto, pero `Datos` no lo utiliza.
-- Una habitación no está disponible si otra reserva no cancelada se solapa con el rango
-  [entrada, salida); el día de salida queda libre para una nueva entrada.
+- **MVC intacto:** la Vista solo habla con los controladores. Los controladores devuelven los elementos como texto
+  (una línea por elemento), así que las listas muestran ese texto y el id del elemento seleccionado se lee de la
+  propia línea (`Cliente 3: ...`, `... (id 5) ...`, `Reserva 7 | ...`).
+- **Validación en vivo:** los formularios llaman a los métodos `validar...` de los controladores cada vez que se
+  escribe un dato. Si algo es incorrecto se muestra el mensaje en rojo y el botón Aceptar queda desactivado.
+- **Errores del Modelo:** cualquier excepción (email repetido, habitación ocupada, fechas incorrectas...) se muestra
+  en una ventana de error con el mismo mensaje que mostraba la consola.
+- **Sin FXML:** la interfaz se construye en código Java, para tener un solo sitio donde mirar y mantener.
+- **`Main` separado de `Aplicacion`:** así el jar con todas las dependencias arranca sin parámetros de módulos.
+
+## Pruebas
+
+Las pruebas JUnit del Modelo (`src/test/java/hoteles/modelo`) no cambian: no dependen de la Vista. Se ejecutan con
+`mvn test` (necesitan MySQL en marcha y crean la base `RAMM_hoteles_test`).
