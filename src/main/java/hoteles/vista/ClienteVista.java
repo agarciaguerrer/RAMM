@@ -1,76 +1,102 @@
 package hoteles.vista;
 
 import hoteles.controlador.ClienteControlador;
+import javafx.geometry.Insets;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListView;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
 
-/** Menú y pantallas de la gestión de clientes. */
+/** Pestaña de gestión de clientes. */
 class ClienteVista {
 
-    private final Consola consola;
     private final ClienteControlador controlador;
+    private final ListView<String> lista = Ui.lista();
+    private final TextField busqueda = new TextField();
 
-    ClienteVista(Consola consola, ClienteControlador controlador) {
-        this.consola = consola;
+    ClienteVista(ClienteControlador controlador) {
         this.controlador = controlador;
     }
 
-    void menu() {
-        int opcion;
-        do {
-            System.out.println("\n--- GESTIÓN DE CLIENTES ---");
-            System.out.println("1. Listar clientes");
-            System.out.println("2. Añadir nuevo cliente");
-            System.out.println("3. Eliminar cliente");
-            System.out.println("4. Buscar cliente por nombre o apellido");
-            System.out.println("5. Modificar datos de un cliente");
-            System.out.println("6. Consultar reservas de un cliente");
-            System.out.println("0. Volver");
-            opcion = consola.leerEntero("Opción: ");
-            switch (opcion) {
-                case 1 -> consola.ejecutar(() -> consola.mostrar(controlador.listarClientes(),
-                        "No hay clientes registrados."));
-                case 2 -> consola.ejecutar(this::anadirCliente);
-                case 3 -> consola.ejecutar(this::eliminarCliente);
-                case 4 -> consola.ejecutar(() -> consola.mostrar(
-                        controlador.buscarClientes(consola.leerTexto("Nombre o apellido: ")),
-                        "No se encontró ningún cliente."));
-                case 5 -> consola.ejecutar(this::modificarCliente);
-                case 6 -> consola.ejecutar(this::reservasDeCliente);
-                case 0 -> { }
-                default -> System.out.println("Opción no válida.");
-            }
-        } while (opcion != 0);
+    Node contenido() {
+        busqueda.setPromptText("Nombre o apellido");
+        busqueda.setPrefWidth(260);
+        busqueda.setOnAction(e -> Ui.intentar(this::buscar));
+        HBox filtro = new HBox(8, new Label("Buscar cliente:"), busqueda,
+                Ui.boton("Buscar", this::buscar), Ui.boton("Ver todos", this::refrescar));
+
+        HBox acciones = new HBox(8,
+                Ui.boton("Añadir…", this::anadir),
+                Ui.boton("Modificar…", this::modificar),
+                Ui.boton("Eliminar", this::eliminar),
+                Ui.boton("Reservas del cliente", this::reservas));
+
+        VBox centro = new VBox(8, filtro, lista, acciones);
+        centro.setPadding(new Insets(12));
+        BorderPane panel = new BorderPane(centro);
+        refrescar();
+        return panel;
     }
 
-    private void anadirCliente() throws Exception {
-        consola.avisoCancelar();
-        String nombre = consola.pedirTexto("Nombre: ", controlador::validarNombre);
-        String apellidos = consola.pedirTexto("Apellidos: ", controlador::validarApellidos);
-        String email = consola.pedirTexto("Email: ", v -> controlador.validarEmail(v, null));
-        String telefono = consola.pedirTexto("Teléfono: ", controlador::validarTelefono);
-        System.out.println("Cliente añadido:\n  " + controlador.anadirCliente(nombre, apellidos, email, telefono));
+    void refrescar() {
+        busqueda.clear();
+        Ui.rellenar(lista, controlador.listarClientes(), "No hay clientes registrados.", Ui.ID_CLIENTE);
     }
 
-    private void eliminarCliente() throws Exception {
-        consola.avisoCancelar();
-        int id = consola.pedirEntero("Id del cliente a eliminar: ", controlador::validarCliente);
-        controlador.eliminarCliente(id);
-        System.out.println("Cliente eliminado.");
+    private void buscar() {
+        Ui.rellenar(lista, controlador.buscarClientes(busqueda.getText()), "No se encontró ningún cliente.");
     }
 
-    private void modificarCliente() throws Exception {
-        consola.avisoCancelar();
-        int id = consola.pedirEntero("Id del cliente: ", controlador::validarCliente);
-        String nombre = consola.pedirTexto("Nuevo nombre: ", controlador::validarNombre);
-        String apellidos = consola.pedirTexto("Nuevos apellidos: ", controlador::validarApellidos);
-        String email = consola.pedirTexto("Nuevo email: ", v -> controlador.validarEmail(v, id));
-        String telefono = consola.pedirTexto("Nuevo teléfono: ", controlador::validarTelefono);
-        System.out.println("Cliente modificado:\n  "
-                + controlador.modificarCliente(id, nombre, apellidos, email, telefono));
+    private void anadir() {
+        Formulario f = new Formulario("Añadir cliente");
+        TextField nombre = f.texto("Nombre", controlador::validarNombre);
+        TextField apellidos = f.texto("Apellidos", controlador::validarApellidos);
+        TextField email = f.texto("Email", v -> controlador.validarEmail(v, null));
+        TextField telefono = f.texto("Teléfono", controlador::validarTelefono);
+        if (f.mostrar()) {
+            Ui.intentar(() -> {
+                String cliente = controlador.anadirCliente(nombre.getText(), apellidos.getText(), email.getText(),
+                        telefono.getText());
+                refrescar();
+                Ui.estado("Cliente añadido: " + cliente);
+            });
+        }
     }
 
-    private void reservasDeCliente() throws Exception {
-        consola.avisoCancelar();
-        int id = consola.pedirEntero("Id del cliente: ", controlador::validarCliente);
-        consola.mostrar(controlador.reservasDeCliente(id), "Este cliente no tiene reservas.");
+    private void modificar() {
+        int id = Ui.seleccionado(lista, Ui.ID_CLIENTE, "el cliente a modificar");
+        Formulario f = new Formulario("Modificar cliente " + id);
+        TextField nombre = f.texto("Nuevo nombre", controlador::validarNombre);
+        TextField apellidos = f.texto("Nuevos apellidos", controlador::validarApellidos);
+        TextField email = f.texto("Nuevo email", v -> controlador.validarEmail(v, id));
+        TextField telefono = f.texto("Nuevo teléfono", controlador::validarTelefono);
+        if (f.mostrar()) {
+            Ui.intentar(() -> {
+                String cliente = controlador.modificarCliente(id, nombre.getText(), apellidos.getText(),
+                        email.getText(), telefono.getText());
+                refrescar();
+                Ui.estado("Cliente modificado: " + cliente);
+            });
+        }
+    }
+
+    private void eliminar() throws Exception {
+        int id = Ui.seleccionado(lista, Ui.ID_CLIENTE, "el cliente a eliminar");
+        String linea = lista.getSelectionModel().getSelectedItem();
+        if (Ui.confirmar("Eliminar cliente", "¿Eliminar este cliente?\n\n" + linea)) {
+            controlador.eliminarCliente(id);
+            refrescar();
+            Ui.estado("Cliente eliminado.");
+        }
+    }
+
+    private void reservas() throws Exception {
+        int id = Ui.seleccionado(lista, Ui.ID_CLIENTE, "el cliente");
+        Ui.mostrarLista("Reservas del cliente", lista.getSelectionModel().getSelectedItem(),
+                controlador.reservasDeCliente(id), "Este cliente no tiene reservas.");
     }
 }

@@ -1,31 +1,14 @@
 package hoteles.vista;
 
-import hoteles.controlador.ClienteControlador;
-import hoteles.controlador.HabitacionControlador;
-import hoteles.controlador.HotelControlador;
-import hoteles.controlador.InicioControlador;
-import hoteles.controlador.ReservaControlador;
-import hoteles.modelo.Datos;
+import javafx.application.Application;
 
-/** Punto de entrada: crea el Modelo, un controlador por cada área y una vista por cada área. */
-public class
-        Main {
+/**
+ * Punto de entrada. Se separa de {@link Aplicacion} (que extiende Application) para que el programa también arranque
+ * desde el jar con todas las dependencias, sin necesidad de pasar parámetros de módulos a la JVM.
+ */
+public class Main {
 
     public static void main(String[] args) {
-        Datos datos = new Datos();
-        InicioControlador inicio = new InicioControlador(datos);
-        ClienteControlador clientes = new ClienteControlador(datos);
-        HotelControlador hoteles = new HotelControlador(datos);
-        HabitacionControlador habitaciones = new HabitacionControlador(datos);
-        ReservaControlador reservas = new ReservaControlador(datos);
-
-        Consola consola = new Consola();
-        SelectorHotel selector = new SelectorHotel(consola, hoteles);
-        ClienteVista vistaClientes = new ClienteVista(consola, clientes);
-        HabitacionVista vistaHabitaciones = new HabitacionVista(consola, habitaciones, selector);
-        HotelVista vistaHoteles = new HotelVista(consola, hoteles, habitaciones, vistaHabitaciones, selector);
-        ReservaVista vistaReservas = new ReservaVista(consola, reservas, clientes, hoteles, habitaciones, selector);
-
-        new MenuVista(consola, inicio, vistaClientes, vistaHoteles, vistaHabitaciones, vistaReservas).iniciar();
+        Application.launch(Aplicacion.class, args);
     }
 }
